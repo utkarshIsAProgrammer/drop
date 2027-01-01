@@ -1,12 +1,12 @@
-# Velvet Desktop Dotfiles
+# drop
 
 Clean, self-contained **Arch Linux + Hyprland (Lua 0.57+) + Quickshell + Matugen** dotfiles featuring a borderless liquid-glass top pill, unified dynamic wallpaper theming across apps, and zero hardcoded usernames or personal data.
 
 ## Quick Install
 
 ```bash
-git clone <your-repo-url> ~/dotfiles
-cd ~/dotfiles
+git clone git@github.com:utkarshIsAProgrammer/drop.git ~/drop
+cd ~/drop
 ./install.sh --dry-run   # preview every change safely
 ./install.sh             # install with automatic backups
 ```

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Velvet Desktop — Safe, conflict-free installer & uninstaller for Arch Linux
+# drop — Safe, conflict-free installer & uninstaller for Arch Linux
 # Usage: ./install.sh [--dry-run] [--yes] [--no-packages] [--no-wallpapers] [--no-shell] [--with-sddm] [--uninstall]
 set -euo pipefail
 
@@ -28,7 +28,7 @@ for arg in "$@"; do
         --uninstall)     UNINSTALL=1 ;;
         -h|--help)
             cat <<'EOF'
-Velvet Desktop dotfiles installer
+drop dotfiles installer
 
 Usage: ./install.sh [options]
 
@@ -51,7 +51,7 @@ EOF
     esac
 done
 
-c_info() { printf '\033[1;34m[velvet]\033[0m %s\n' "$*"; }
+c_info() { printf '\033[1;34m[drop ]\033[0m %s\n' "$*"; }
 c_ok()   { printf '\033[1;32m[ ok  ]\033[0m %s\n' "$*"; }
 c_warn() { printf '\033[1;33m[warn ]\033[0m %s\n' "$*"; }
 c_err()  { printf '\033[1;31m[error]\033[0m %s\n' "$*" >&2; }
@@ -179,7 +179,7 @@ read_pkg_list() {
     grep -Ev '^\s*(#|$)' "$file" | tr '\n' ' '
 }
 
-c_info "Installing Velvet Desktop dotfiles from $REPO_DIR"
+c_info "Installing drop dotfiles from $REPO_DIR"
 [ "$DRY_RUN" -eq 1 ] && c_warn "Dry-run mode — no files or packages will be modified."
 
 # ---- 1. Packages ----
@@ -349,7 +349,7 @@ echo ""
 if [ "$DRY_RUN" -eq 1 ]; then
     c_ok "Dry-run complete. Re-run without --dry-run to install."
 else
-    c_ok "Velvet Desktop installed successfully!"
+    c_ok "drop installed successfully!"
     [ -d "$BACKUP_DIR" ] && c_info "Backup saved to: $BACKUP_DIR (revert with: ./install.sh --uninstall)"
     echo ""
     echo "Post-install checklist:"

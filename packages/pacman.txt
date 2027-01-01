@@ -1,4 +1,4 @@
-# Velvet Desktop — Official Arch Linux Packages
+# drop — Official Arch Linux Packages
 # Installed automatically by install.sh via: pacman -S --needed
 
 # Compositor & Desktop Shell

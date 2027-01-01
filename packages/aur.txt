@@ -1,4 +1,4 @@
-# Velvet Desktop — AUR Packages
+# drop — AUR Packages
 # Installed automatically if yay or paru is available (skipped safely otherwise)
 
 brave-bin
