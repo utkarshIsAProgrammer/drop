@@ -1,0 +1,15 @@
+{
+  "bg": "#1f1f25",
+  "surface": "#2a292f",
+  "surfaceHigh": "#35343a",
+  "surfaceHighest": "#35343a",
+  "primary": "#c0c1ff",
+  "onPrimary": "#292a60",
+  "primaryContainer": "#3f4178",
+  "secondary": "#c6c4dd",
+  "tertiary": "#e9b9d3",
+  "fg": "#e4e1e9",
+  "fgDim": "#c8c5d0",
+  "outline": "#46464f",
+  "error": "#ffb4ab"
+}

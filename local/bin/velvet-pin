@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# velvet-pin: float if tiled, then toggle pin so SUPER+SHIFT+P always works visibly
+set -euo pipefail
+
+info="$(hyprctl activewindow -j 2>/dev/null || echo '{}')"
+IFS=$'\t' read -r is_float is_pin < <(python3 -c '
+import json, sys
+w = json.loads(sys.argv[1]) if sys.argv[1].strip() else {}
+if not w.get("address"):
+    raise SystemExit(1)
+print(("1" if w.get("floating") else "0") + "\t" + ("1" if w.get("pinned") else "0"))
+' "$info" 2>/dev/null) || exit 0
+
+if [ "$is_float" = "0" ]; then
+    hyprctl dispatch 'hl.dsp.window.float({ action = "toggle" })' >/dev/null 2>&1 || true
+fi
+hyprctl dispatch 'hl.dsp.window.pin()' >/dev/null 2>&1 || true
+
+if [ "$is_pin" = "1" ]; then
+    command -v notify-send >/dev/null 2>&1 && notify-send -t 1200 -a "Hyprland" "Unpinned window" || true
+else
+    command -v notify-send >/dev/null 2>&1 && notify-send -t 1200 -a "Hyprland" "Pinned window" || true
+fi

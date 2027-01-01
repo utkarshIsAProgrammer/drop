@@ -1,0 +1,152 @@
+#!/usr/bin/env python3
+import hashlib
+import json
+import os
+import sys
+
+with_thumbs = "--with-thumbs" in sys.argv[1:]
+
+root = os.path.expanduser("~/Pictures/Wallpapers")
+cache = os.path.expanduser("~/.cache/velvet-walls")
+index_path = os.path.join(cache, "index.json")
+os.makedirs(cache, exist_ok=True)
+
+QT_OK = {".png", ".jpg", ".jpeg", ".gif", ".svg"}
+ALLOWED = {".png", ".jpg", ".jpeg", ".webp", ".gif"}
+
+try:
+    with open(index_path, "r") as f:
+        index = json.load(f)
+    if not isinstance(index, dict):
+        index = {}
+except Exception:
+    index = {}
+
+Image = None
+def get_pil():
+    global Image
+    if Image is None:
+        from PIL import Image as _Image
+        Image = _Image
+    return Image
+
+new_index = {}
+dirty = False
+entries = []
+
+for dirpath, dirs, files in os.walk(root):
+    rel = dirpath[len(root):].lstrip(os.sep)
+    depth = 0 if rel == "" else rel.count(os.sep) + 1
+    if depth >= 2:
+        dirs[:] = []
+    if depth > 2:
+        continue
+    for f in sorted(files):
+        ext = os.path.splitext(f)[1].lower()
+        if ext not in ALLOWED:
+            continue
+        p = os.path.join(dirpath, f)
+        try:
+            st = os.stat(p)
+        except OSError:
+            continue
+        sig = f"{st.st_mtime_ns}:{st.st_size}"
+        cached = index.get(p)
+        if (
+            cached
+            and cached.get("sig") == sig
+            and os.path.exists(cached.get("use", ""))
+            and os.path.exists(cached.get("mthumb", ""))
+            and os.path.exists(cached.get("vthumb", ""))
+            and isinstance(cached.get("rgb"), list)
+            and len(cached.get("rgb")) == 3
+        ):
+            use = cached["use"]
+            mthumb = cached["mthumb"]
+            vthumb = cached["vthumb"]
+            dhash = cached["hash"]
+            avg_rgb = cached["rgb"]
+        else:
+            dirty = True
+            img_mod = get_pil()
+            ckey = hashlib.sha1(f"{p}:{sig}".encode()).hexdigest()
+            use = p
+            try:
+                with img_mod.open(p) as raw:
+                    rgb = raw.convert("RGB")
+                    if ext not in QT_OK:
+                        cp = os.path.join(cache, ckey + ".png")
+                        if not os.path.exists(cp):
+                            rgb.save(cp, "PNG")
+                        use = cp
+                    # Small cached thumbnail for ultra-fast matugen (~35ms vs ~1300ms!)
+                    mthumb = os.path.join(cache, "m-" + ckey + ".png")
+                    if not os.path.exists(mthumb):
+                        rgb.resize((112, 112)).save(mthumb, "PNG")
+                    # Small cached JPEG thumbnail for instant WallView carousel (~10 KB!)
+                    vthumb = os.path.join(cache, "v-" + ckey + ".jpg")
+                    if not os.path.exists(vthumb):
+                        tw = rgb.copy()
+                        tw.thumbnail((480, 270))
+                        tw.save(vthumb, "JPEG", quality=86, optimize=True)
+                    # Mean RGB signature so similarly shaped color variants aren't treated as duplicates
+                    tiny_rgb = rgb.resize((16, 16))
+                    rgb_px = list(tiny_rgb.get_flattened_data())
+                    n_px = len(rgb_px)
+                    avg_rgb = [
+                        round(sum(c[0] for c in rgb_px) / n_px, 1),
+                        round(sum(c[1] for c in rgb_px) / n_px, 1),
+                        round(sum(c[2] for c in rgb_px) / n_px, 1),
+                    ]
+                    # 16x16 grayscale hash for duplicate detection
+                    im = rgb.convert("L").resize((16, 16))
+                    px = list(im.get_flattened_data())
+                    avg = sum(px) / len(px)
+                    bits = 0
+                    for x in px:
+                        bits = (bits << 1) | (1 if x >= avg else 0)
+                    dhash = f"{bits:064x}"
+            except Exception:
+                continue
+        new_index[p] = {"sig": sig, "use": use, "mthumb": mthumb, "vthumb": vthumb, "hash": dhash, "rgb": avg_rgb}
+        entries.append((p, use, vthumb, int(dhash, 16), avg_rgb))
+
+if dirty or len(new_index) != len(index):
+    # Remove orphaned cached thumbnails for deleted wallpapers
+    keep = {os.path.basename(v["mthumb"]) for v in new_index.values()}
+    keep |= {os.path.basename(v["vthumb"]) for v in new_index.values()}
+    keep |= {os.path.basename(v["use"]) for v in new_index.values() if v["use"].startswith(cache)}
+    keep.add("index.json")
+    for name in os.listdir(cache):
+        if name not in keep and not name.endswith(".tmp"):
+            try:
+                os.remove(os.path.join(cache, name))
+            except OSError:
+                pass
+    tmp = index_path + ".tmp"
+    try:
+        with open(tmp, "w") as f:
+            json.dump(new_index, f)
+        os.replace(tmp, index_path)
+    except OSError:
+        pass
+
+# Deduplicate exact & near-duplicate images ONLY when BOTH layout AND color match
+seen = []
+for p, use, vthumb, h, rgb in sorted(entries, key=lambda item: item[0]):
+    dup = False
+    for prev_h, prev_rgb in seen:
+        if (h ^ prev_h).bit_count() <= 8:
+            dr = rgb[0] - prev_rgb[0]
+            dg = rgb[1] - prev_rgb[1]
+            db = rgb[2] - prev_rgb[2]
+            if (dr * dr + dg * dg + db * db) ** 0.5 <= 6.0:
+                dup = True
+                break
+    if dup:
+        continue
+    seen.append((h, rgb))
+    if with_thumbs:
+        print(f"{use}\t{vthumb}")
+    else:
+        print(use)

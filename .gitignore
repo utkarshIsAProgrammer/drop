@@ -1,0 +1,7 @@
+# Runtime / backup files
+*.bak
+*.tmp
+*.pyc
+__pycache__/
+.DS_Store
+velvet-dotfiles-backup/

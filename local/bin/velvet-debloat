@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# velvet-debloat — remove unused desktop bloat (needs sudo, ask for your password once).
+# Usage: velvet-debloat          -> show what would be removed
+#        velvet-debloat --apply  -> remove it
+set -euo pipefail
+
+# Packages that are pure bloat on this machine (verified no other package needs them).
+PKGS=(xfce4-settings)
+
+# Launcher entries kept hidden (so no junk shows in the app launcher)
+HIDDEN=(
+  qv4l2 qvidcap uuctl thunar-bulk-rename thunar-settings thunar-volman-settings
+  xdg-desktop-portal-gtk xfce4-about xfce4-accessibility-settings xfce4-color-settings
+  xfce4-file-manager xfce4-mail-reader xfce4-mime-settings xfce4-settings-editor
+  xfce4-terminal-emulator xfce4-web-browser xfce-display-settings xfce-keyboard-settings
+  xfce-mouse-settings xfce-settings-manager xfce-ui-settings gcr-prompter gcr-viewer
+  kitty-open org.freedesktop.Xwayland org.gnupg.pinentry-qt
+  org.kde.polkit-kde-authentication-agent-1 org.quickshell qt5ct qt6ct cmake-gui
+)
+
+ensure_hidden() {
+  mkdir -p "$HOME/.local/share/applications"
+  for id in "${HIDDEN[@]}"; do
+    f="$HOME/.local/share/applications/$id.desktop"
+    [ -f "$f" ] || printf '[Desktop Entry]\nHidden=true\n' > "$f"
+  done
+}
+
+if [ "${1:-}" = "--apply" ]; then
+  echo "==> Removing: ${PKGS[*]}"
+  for p in "${PKGS[@]}"; do
+    if pacman -Qq "$p" >/dev/null 2>&1; then
+      sudo pacman -Rns --noconfirm "$p" || true
+    fi
+  done
+  ensure_hidden
+  echo "==> Cleaning caches"
+  rm -rf "$HOME/.cache/yay"/* "$HOME/.cache/BraveSoftware"/* "$HOME/.npm/_cacache" 2>/dev/null || true
+  echo "==> Done. Re-login to apply."
+else
+  echo "Packages that would be removed (need sudo to apply):"
+  for p in "${PKGS[@]}"; do
+    if pacman -Qq "$p" >/dev/null 2>&1; then
+      echo "  - $p ($(pacman -Q $p | awk '{print $2}'))"
+    fi
+  done
+  echo
+  echo "Launcher entries already hidden: ${#HIDDEN[@]}"
+  echo "Run 'velvet-debloat --apply' to remove the packages and clean caches."
+fi

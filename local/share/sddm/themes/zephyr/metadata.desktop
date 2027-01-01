@@ -1,0 +1,10 @@
+[SDDM-theme]
+Name=Zephyr
+Description=Glassmorphic animated SDDM theme that adapts to your wallpaper
+Author=Freepi Agent
+Website=https://github.com/indiedev/zephyr-sddm
+License=MIT
+Theme-type=sddm
+Capabilites=simple
+ScreenshotBackgrounds=
+WallpaperPlugin=QtGraphicalEffects

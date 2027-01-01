@@ -1,0 +1,88 @@
+# Velvet Desktop — Official Arch Linux Packages
+# Installed automatically by install.sh via: pacman -S --needed
+
+# Compositor & Desktop Shell
+hyprland
+hypridle
+hyprlock
+hyprpicker
+hyprsunset
+quickshell
+awww
+matugen
+uwsm
+xdg-desktop-portal-hyprland
+xdg-desktop-portal-gtk
+xdg-utils
+polkit-kde-agent
+gnome-keyring
+libnotify
+sddm
+
+# Qt / GTK / Rendering
+qt5-wayland
+qt6-wayland
+qt5ct
+qt6ct
+qt6-shadertools
+python-pillow
+imagemagick
+jq
+
+# Audio, Network, Power & System
+pipewire
+pipewire-alsa
+pipewire-pulse
+wireplumber
+playerctl
+brightnessctl
+power-profiles-daemon
+bluez
+bluez-utils
+networkmanager
+gamemode
+rtkit
+udiskie
+gvfs
+earlyoom
+
+# Screenshots & Clipboard
+grim
+slurp
+swappy
+wl-clipboard
+cliphist
+
+# Terminal, Shell & Core Apps
+kitty
+yazi
+thunar
+thunar-archive-plugin
+thunar-volman
+tumbler
+xarchiver
+mpv
+btop
+bat
+eza
+fd
+fzf
+ripgrep
+zoxide
+starship
+tmux
+zsh
+zsh-autosuggestions
+zsh-syntax-highlighting
+7zip
+unzip
+unrar
+wget
+git
+
+# Fonts & Icons
+papirus-icon-theme
+noto-fonts-emoji
+inter-font
+ttf-jetbrains-mono-nerd
+ttf-dejavu

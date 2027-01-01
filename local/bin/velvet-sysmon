@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if ! hyprctl clients -j 2>/dev/null | grep -q '"class": "velvet-btop"'; then
+    setsid -f kitty --class velvet-btop -e btop >/dev/null 2>&1
+    for _ in $(seq 1 20); do
+        hyprctl clients -j 2>/dev/null | grep -q '"class": "velvet-btop"' && break
+        sleep 0.05
+    done
+fi
+hyprctl dispatch 'hl.dsp.workspace.toggle_special("sys")' >/dev/null 2>&1 || true

@@ -1,0 +1,6 @@
+singleton Theme 1.0 Theme.qml
+singleton Hub 1.0 Hub.qml
+SysIcon 1.0 SysIcon.qml
+PillItem 1.0 PillItem.qml
+CircleAvatar 1.0 CircleAvatar.qml
+LockView 1.0 LockView.qml

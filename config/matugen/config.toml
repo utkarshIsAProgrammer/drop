@@ -1,0 +1,82 @@
+[config]
+reload_apps = true
+
+[templates.pill]
+input_path = "~/.config/matugen/templates/palette.json"
+output_path = "~/.config/quickshell/palette.json"
+
+[templates.hyprland]
+input_path = "~/.config/matugen/templates/theme.lua"
+output_path = "~/.config/hypr/theme.lua"
+
+[templates.hyprlock]
+input_path = "~/.config/matugen/templates/hyprlock-colors.conf"
+output_path = "~/.config/hypr/hyprlock-colors.conf"
+
+[templates.kitty]
+input_path = "~/.config/matugen/templates/kitty.conf"
+output_path = "~/.config/kitty/theme.conf"
+
+[templates.yazi]
+input_path = "~/.config/matugen/templates/yazi.toml"
+output_path = "~/.config/yazi/theme.toml"
+
+[templates.gtk3]
+input_path = "~/.config/matugen/templates/gtk3.css"
+output_path = "~/.config/gtk-3.0/gtk.css"
+
+[templates.gtk4]
+input_path = "~/.config/matugen/templates/gtk.css"
+output_path = "~/.config/gtk-4.0/gtk.css"
+
+[templates.qt6ct]
+input_path = "~/.config/matugen/templates/qt6ct.conf"
+output_path = "~/.config/qt6ct/qt6ct.conf"
+
+[templates.qt6ct_colors]
+input_path = "~/.config/matugen/templates/qt-colors.conf"
+output_path = "~/.config/qt6ct/colors/velvet.conf"
+
+[templates.qt5ct]
+input_path = "~/.config/matugen/templates/qt5ct.conf"
+output_path = "~/.config/qt5ct/qt5ct.conf"
+
+[templates.qt5ct_colors]
+input_path = "~/.config/matugen/templates/qt-colors.conf"
+output_path = "~/.config/qt5ct/colors/velvet.conf"
+
+[templates.starship]
+input_path = "~/.config/matugen/templates/starship.toml"
+output_path = "~/.config/starship.toml"
+
+[templates.btop]
+input_path = "~/.config/matugen/templates/btop.theme"
+output_path = "~/.config/btop/themes/velvet.theme"
+
+[templates.bat]
+input_path = "~/.config/matugen/templates/velvet.tmTheme"
+output_path = "~/.config/bat/themes/velvet.tmTheme"
+
+[templates.brave_theme]
+input_path = "~/.config/matugen/templates/brave-theme.json"
+output_path = "~/.local/share/velvet-brave/theme/manifest.json"
+
+[templates.brave_newtab]
+input_path = "~/.config/matugen/templates/brave-newtab.css"
+output_path = "~/.local/share/velvet-brave/newtab/theme.css"
+
+[templates.fzf]
+input_path = "~/.config/matugen/templates/fzf.sh"
+output_path = "~/.config/fzf/velvet.sh"
+
+[templates.tmux]
+input_path = "~/.config/matugen/templates/tmux.conf"
+output_path = "~/.config/tmux/velvet.conf"
+
+[templates.vivaldi]
+input_path = "~/.config/matugen/templates/vivaldi-velvet.css"
+output_path = "~/.config/vivaldi/velvet-css/velvet.css"
+
+[templates.mpv]
+input_path = "~/.config/matugen/templates/mpv.conf"
+output_path = "~/.config/mpv/mpv.conf"

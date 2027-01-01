@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# velvet-gamemode: toggle ultra-low-latency Hyprland gaming mode + performance profile
+set -euo pipefail
+
+RUN_DIR="${XDG_RUNTIME_DIR:-/tmp}"
+STATE_FILE="${RUN_DIR}/velvet-gamemode"
+PREV_PROFILE_FILE="${RUN_DIR}/velvet-gamemode.prev"
+
+action="${1:-toggle}"
+
+is_on() {
+    [ -f "$STATE_FILE" ]
+}
+
+enable_mode() {
+    if ! is_on; then
+        powerprofilesctl get 2>/dev/null > "$PREV_PROFILE_FILE" || echo "balanced" > "$PREV_PROFILE_FILE"
+    fi
+    touch "$STATE_FILE"
+    powerprofilesctl set performance 2>/dev/null || true
+    hyprctl --batch "\
+keyword animations:enabled false; \
+keyword decoration:shadow:enabled false; \
+keyword decoration:blur:enabled false; \
+keyword general:gaps_in 0; \
+keyword general:gaps_out 0; \
+keyword general:border_size 0; \
+keyword decoration:rounding 0; \
+keyword decoration:active_opacity 1.0; \
+keyword decoration:inactive_opacity 1.0" >/dev/null 2>&1 || true
+    echo "on"
+}
+
+disable_mode() {
+    rm -f "$STATE_FILE"
+    local prev="balanced"
+    if [ -f "$PREV_PROFILE_FILE" ]; then
+        prev="$(cat "$PREV_PROFILE_FILE" 2>/dev/null || echo balanced)"
+        rm -f "$PREV_PROFILE_FILE"
+    fi
+    powerprofilesctl set "$prev" 2>/dev/null || true
+    hyprctl reload >/dev/null 2>&1 || true
+    if command -v velvet-power-sync >/dev/null 2>&1; then
+        velvet-power-sync "$prev" >/dev/null 2>&1 || true
+    fi
+    echo "off"
+}
+
+case "$action" in
+    on)     enable_mode ;;
+    off)    disable_mode ;;
+    status) is_on && echo "on" || echo "off" ;;
+    toggle|*)
+        if is_on; then
+            disable_mode
+        else
+            enable_mode
+        fi
+        ;;
+esac

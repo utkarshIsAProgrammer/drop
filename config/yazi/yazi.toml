@@ -1,0 +1,22 @@
+[mgr]
+ratio = [1, 3, 4]
+sort_by = "natural"
+sort_dir_first = true
+show_hidden = false
+show_symlink = true
+linemode = "size"
+
+[preview]
+tab_size = 2
+max_width = 900
+max_height = 600
+cache_dir = ""
+image_filter = "triangle"
+
+[opener]
+edit = [
+    { run = 'vim "$@"', block = true, desc = "Edit with vim" }
+]
+open = [
+    { run = 'xdg-open "$@"', desc = "Open" }
+]

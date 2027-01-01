@@ -1,0 +1,36 @@
+#!/usr/bin/env sh
+set -eu
+
+mode="${1:-region}"
+dir="$HOME/Pictures/Screenshots"
+mkdir -p "$dir"
+file="$dir/shot-$(date +%Y%m%d-%H%M%S).png"
+
+case "$mode" in
+    full)
+        grim "$file"
+        ;;
+    window)
+        geom="$(hyprctl activewindow -j 2>/dev/null | python3 -c "import sys,json; w=json.load(sys.stdin); a,s=w.get('at',[0,0]),w.get('size',[0,0]); print(f'{a[0]},{a[1]} {s[0]}x{s[1]}') if s[0]>0 else sys.exit(1)" 2>/dev/null || true)"
+        [ -z "$geom" ] && exit 0
+        grim -g "$geom" "$file"
+        ;;
+    edit)
+        geom="$(slurp 2>/dev/null || true)"
+        [ -z "$geom" ] && exit 0
+        grim -g "$geom" "$file"
+        if command -v satty >/dev/null 2>&1; then
+            exec satty --filename "$file" --output-filename "$file" --copy-command wl-copy
+        elif command -v swappy >/dev/null 2>&1; then
+            exec swappy -f "$file" -o "$file"
+        fi
+        ;;
+    region|*)
+        geom="$(slurp 2>/dev/null || true)"
+        [ -z "$geom" ] && exit 0
+        grim -g "$geom" "$file"
+        ;;
+esac
+
+command -v wl-copy >/dev/null 2>&1 && wl-copy < "$file"
+command -v notify-send >/dev/null 2>&1 && notify-send -a "Screenshot" "Saved & copied" "$(basename "$file")"

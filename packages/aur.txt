@@ -1,0 +1,6 @@
+# Velvet Desktop — AUR Packages
+# Installed automatically if yay or paru is available (skipped safely otherwise)
+
+brave-bin
+mpv-uosc
+bibata-cursor-theme

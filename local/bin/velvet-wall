@@ -1,0 +1,238 @@
+#!/usr/bin/env bash
+# velvet-wall: fast wallpaper + dynamic desktop recolor (awww + cached-thumb matugen)
+set -euo pipefail
+
+WALL_DIR="${HOME}/Pictures/Wallpapers"
+CACHE_DIR="${HOME}/.cache/velvet-walls"
+STATE_FILE="${HOME}/.local/state/velvet-wallpaper"
+MODE_FILE="${HOME}/.local/state/velvet-mode"
+PAL_FILE="${HOME}/.config/quickshell/palette.json"
+RUN_DIR="${XDG_RUNTIME_DIR:-/tmp}"
+LOCK_FILE="${RUN_DIR}/velvet-wall.lock"
+BG_LOCK_FILE="${RUN_DIR}/velvet-wall-bg.lock"
+BG_PENDING="${RUN_DIR}/velvet-wall-bg.pending"
+mkdir -p "$WALL_DIR" "$CACHE_DIR" "$(dirname "$STATE_FILE")"
+
+[ -f "$MODE_FILE" ] || printf '%s' "dark" > "$MODE_FILE"
+
+# Brief lock to serialize overlapping rapid presses cleanly
+exec 9>"$LOCK_FILE"
+flock -w 3 9 || exit 0
+
+list_walls() {
+    find "$WALL_DIR" -maxdepth 2 -type f \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.webp' \) | sort
+}
+
+pick_random() {
+    list_walls | shuf -n1
+}
+
+pick_next() {
+    mapfile -t list < <(list_walls)
+    [ "${#list[@]}" -eq 0 ] && exit 1
+    local cur=""
+    [ -f "$STATE_FILE" ] && cur="$(cat "$STATE_FILE")"
+    local i=0
+    for idx in "${!list[@]}"; do
+        if [ "${list[$idx]}" = "$cur" ]; then
+            i=$(( (idx + 1) % ${#list[@]} ))
+            break
+        fi
+    done
+    printf '%s' "${list[$i]}"
+}
+
+img_is_light() {
+    python3 - "$1" <<'PY' 2>/dev/null || echo "0"
+import sys
+from PIL import Image, ImageStat
+try:
+    im = Image.open(sys.argv[1]).convert("L").resize((24, 24))
+    print("1" if ImageStat.Stat(im).mean[0] >= 140 else "0")
+except Exception:
+    print("0")
+PY
+}
+
+pick_for_tone() {
+    local want_light="$1"
+    local cur="${2:-}"
+    while IFS= read -r f; do
+        [ -f "$f" ] || continue
+        if [ "$(img_is_light "$f")" = "$want_light" ]; then
+            [ "$f" != "$cur" ] && { printf '%s' "$f"; return 0; }
+        fi
+    done < <(list_walls)
+    printf '%s' "$cur"
+}
+
+get_matugen_thumb() {
+    python3 - "$1" "$CACHE_DIR" <<'PY' 2>/dev/null || printf '%s' "$1"
+import hashlib, json, os, sys
+p, cache = sys.argv[1], sys.argv[2]
+index_path = os.path.join(cache, "index.json")
+try:
+    st = os.stat(p)
+    sig = f"{st.st_mtime_ns}:{st.st_size}"
+except OSError:
+    print(p); raise SystemExit(0)
+
+try:
+    idx = json.load(open(index_path))
+    entry = idx.get(p)
+    if entry and entry.get("sig") == sig:
+        mt = entry.get("mthumb", "")
+        if mt and os.path.exists(mt):
+            print(mt); raise SystemExit(0)
+except Exception:
+    pass
+
+ckey = hashlib.sha1(f"{p}:{sig}".encode()).hexdigest()
+mt = os.path.join(cache, "m-" + ckey + ".png")
+if not os.path.exists(mt):
+    try:
+        from PIL import Image
+        with Image.open(p) as im:
+            im.convert("RGB").resize((112, 112)).save(mt, "PNG")
+    except Exception:
+        print(p); raise SystemExit(0)
+print(mt)
+PY
+}
+
+arg="${1:-next}"
+change_wall=1
+if [ "$arg" = "mode" ]; then
+    change_wall=0
+    m="${2:-toggle}"
+    cur_mode="$(cat "$MODE_FILE" 2>/dev/null || echo dark)"
+    case "$m" in
+        dark|light|smart) mode="$m" ;;
+        toggle) [ "$cur_mode" = "light" ] && mode="dark" || mode="light" ;;
+        cycle)
+            case "$cur_mode" in
+                dark)  mode="light" ;;
+                light) mode="smart" ;;
+                *)     mode="dark" ;;
+            esac
+            ;;
+        *) mode="dark" ;;
+    esac
+    printf '%s' "$mode" > "$MODE_FILE"
+    img="$(cat "$STATE_FILE" 2>/dev/null || pick_random)"
+    if [ "$mode" = "light" ] && [ "$(img_is_light "$img")" = "0" ]; then
+        new_img="$(pick_for_tone 1 "$img")"
+        if [ -n "$new_img" ] && [ "$new_img" != "$img" ]; then
+            img="$new_img"
+            change_wall=1
+        fi
+    elif [ "$mode" = "dark" ] && [ "$(img_is_light "$img")" = "1" ]; then
+        new_img="$(pick_for_tone 0 "$img")"
+        if [ -n "$new_img" ] && [ "$new_img" != "$img" ]; then
+            img="$new_img"
+            change_wall=1
+        fi
+    fi
+else
+    mode="$(cat "$MODE_FILE" 2>/dev/null || echo dark)"
+    case "$arg" in
+        random) img="$(pick_random)" ;;
+        next)   img="$(pick_next)" ;;
+        *)      img="$arg" ;;
+    esac
+fi
+
+[ -f "$img" ] || { echo "velvet-wall: file not found: $img" >&2; exit 1; }
+printf '%s' "$img" > "$STATE_FILE"
+ln -sfn "$img" "${HOME}/.local/state/velvet-wall-current"
+
+# Run wallpaper transition & matugen palette extraction IN PARALLEL
+awww_pid=""
+if [ "$change_wall" -eq 1 ]; then
+    if ! pgrep -x awww-daemon >/dev/null 2>&1; then
+        setsid -f awww-daemon >/dev/null 2>&1
+        sleep 0.5
+    fi
+    (awww img "$img" --transition-type grow --transition-duration 0.35 --transition-fps 60 2>/dev/null || awww img "$img" 2>/dev/null || true) 9>&- &
+    awww_pid=$!
+fi
+
+# Use cached 112x112 thumbnail for matugen (~35ms instead of ~1300ms!)
+mthumb="$(get_matugen_thumb "$img")"
+matugen image "$mthumb" -t scheme-tonal-spot -m "$mode" --source-color-index 0 -q
+
+# Strip # from mpv uosc accent colors (uosc expects bare hex)
+sed -i 's/#//g' "${HOME}/.config/mpv/script-opts/uosc.conf" 2>/dev/null || true
+sed -i 's/=#/=0x/g' "${HOME}/.config/mpv/mpv.conf" 2>/dev/null || true
+
+
+# Instant live reloads across Hyprland, Kitty, btop, Neovim, Quickshell
+hyprctl reload >/dev/null 2>&1 || true
+pkill -USR1 -x kitty 2>/dev/null || true
+pkill -USR2 -x btop 2>/dev/null || true
+pkill -USR1 -x nvim 2>/dev/null || true
+tmux source-file "${HOME}/.config/tmux/velvet.conf" >/dev/null 2>&1 || true
+command -v quickshell >/dev/null 2>&1 && quickshell ipc call velvet reloadTheme >/dev/null 2>&1 || true
+
+# Background worker for GTK/Qt settings, GNOME accent, bat cache, and SDDM sync
+# Coalesces rapid presses so only the latest wallpaper runs each slow task.
+touch "$BG_PENDING"
+setsid -f bash -c '
+    PAL_FILE="$1"
+    BG_LOCK="$2"
+    BG_PEND="$3"
+    exec 8>"$BG_LOCK"
+    flock -n 8 || exit 0
+    while [ -f "$BG_PEND" ]; do
+        rm -f "$BG_PEND"
+        IFS=$'\''\t'\'' read -r is_light accent_name < <(python3 - "$PAL_FILE" <<'\''PY'\'' 2>/dev/null || printf '\''0\tslate\n'\''
+import colorsys, json, sys
+try:
+    pal = json.load(open(sys.argv[1]))
+    bg = pal.get("bg", "#1e1f25").lstrip("#")
+    r, g, b = int(bg[0:2], 16), int(bg[2:4], 16), int(bg[4:6], 16)
+    is_light = "1" if (0.299*r + 0.587*g + 0.114*b) > 140 else "0"
+    pr = pal.get("primary", "#888888").lstrip("#")
+    hue, lit, sat = colorsys.rgb_to_hls(int(pr[0:2],16)/255.0, int(pr[2:4],16)/255.0, int(pr[4:6],16)/255.0)
+    deg = hue * 360.0
+    if sat < 0.14: acc = "slate"
+    elif deg < 18 or deg >= 342: acc = "red"
+    elif deg < 44: acc = "orange"
+    elif deg < 72: acc = "yellow"
+    elif deg < 152: acc = "green"
+    elif deg < 192: acc = "teal"
+    elif deg < 252: acc = "blue"
+    elif deg < 298: acc = "purple"
+    else: acc = "pink"
+    print(f"{is_light}\t{acc}")
+except Exception:
+    print("0\tslate")
+PY
+)
+        gsettings set org.gnome.desktop.interface accent-color "$accent_name" 2>/dev/null || true
+        if [ "$is_light" = "1" ]; then
+            gsettings set org.gnome.desktop.interface color-scheme '\''prefer-dark'\'' 2>/dev/null || true
+            gsettings set org.gnome.desktop.interface gtk-theme '\''Adwaita-dark'\'' 2>/dev/null || true
+            gsettings set org.gnome.desktop.interface gtk-theme '\''Adwaita'\'' 2>/dev/null || true
+            gsettings set org.gnome.desktop.interface icon-theme '\''Papirus-Light'\'' 2>/dev/null || true
+            sed -i '\''s/^gtk-application-prefer-dark-theme=.*/gtk-application-prefer-dark-theme=0/; s/^gtk-theme-name=.*/gtk-theme-name=Adwaita/; s/^gtk-icon-theme-name=.*/gtk-icon-theme-name=Papirus-Light/'\'' "${HOME}/.config/gtk-3.0/settings.ini" "${HOME}/.config/gtk-4.0/settings.ini" 2>/dev/null || true
+            sed -i '\''s/^icon_theme=.*/icon_theme=Papirus-Light/'\'' "${HOME}/.config/qt6ct/qt6ct.conf" "${HOME}/.config/qt5ct/qt5ct.conf" 2>/dev/null || true
+                    else
+            gsettings set org.gnome.desktop.interface color-scheme '\''prefer-dark'\'' 2>/dev/null || true
+            gsettings set org.gnome.desktop.interface gtk-theme '\''Adwaita'\'' 2>/dev/null || true
+            gsettings set org.gnome.desktop.interface gtk-theme '\''Adwaita-dark'\'' 2>/dev/null || true
+            gsettings set org.gnome.desktop.interface icon-theme '\''Papirus-Dark'\'' 2>/dev/null || true
+            sed -i '\''s/^gtk-application-prefer-dark-theme=.*/gtk-application-prefer-dark-theme=1/; s/^gtk-theme-name=.*/gtk-theme-name=Adwaita-dark/; s/^gtk-icon-theme-name=.*/gtk-icon-theme-name=Papirus-Dark/'\'' "${HOME}/.config/gtk-3.0/settings.ini" "${HOME}/.config/gtk-4.0/settings.ini" 2>/dev/null || true
+            sed -i '\''s/^icon_theme=.*/icon_theme=Papirus-Dark/'\'' "${HOME}/.config/qt6ct/qt6ct.conf" "${HOME}/.config/qt5ct/qt5ct.conf" 2>/dev/null || true
+                    fi
+        command -v bat >/dev/null 2>&1 && bat cache --build >/dev/null 2>&1 || true
+        if [ -x /usr/local/bin/velvet-zephyr-sync ] && pkexec /usr/local/bin/velvet-zephyr-sync >/dev/null 2>&1; then
+            :
+        elif [ -x "$HOME/bin/velvet-zephyr-sync" ]; then
+            "$HOME/bin/velvet-zephyr-sync" >/dev/null 2>&1 || true
+        fi
+    done
+' _ "$PAL_FILE" "$BG_LOCK_FILE" "$BG_PENDING" </dev/null >/dev/null 2>&1 9>&-
+
+[ -n "$awww_pid" ] && wait "$awww_pid" 2>/dev/null || true
+echo "velvet: applied $(basename "$img") ($mode)"

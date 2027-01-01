@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# velvet-power-sync: dial down blur & opacity automatically on power-saver for better iGPU battery life
+set -euo pipefail
+
+prof="${1:-$(powerprofilesctl get 2>/dev/null || echo balanced)}"
+if [ "$prof" = "power-saver" ]; then
+    hyprctl --batch "keyword decoration:blur:enabled false; keyword decoration:active_opacity 1.0; keyword decoration:inactive_opacity 0.96" >/dev/null 2>&1 || true
+    echo "velvet-power-sync: power-saver (blur off)"
+else
+    hyprctl --batch "keyword decoration:blur:enabled true; keyword decoration:active_opacity 0.92; keyword decoration:inactive_opacity 0.84" >/dev/null 2>&1 || true
+    echo "velvet-power-sync: $prof (blur on)"
+fi

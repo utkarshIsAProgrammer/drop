@@ -1,0 +1,62 @@
+# starship — velvet dynamic prompt (colors follow the wallpaper)
+add_newline = true
+palette = "velvet"
+
+format = """
+[╭](bold cyan) $directory$git_branch$git_status$python$nodejs$rust$golang$docker_context$character"""
+
+[palettes.velvet]
+cyan = "#c0c1ff"
+blue = "#3f4178"
+magenta = "#c6c4dd"
+yellow = "#e9b9d3"
+green = "#c0c1ff"
+orange = "#e9b9d3"
+red = "#ffb4ab"
+white = "#e4e1e9"
+black = "#1f1f25"
+
+[character]
+success_symbol = "[❯](bold green)"
+error_symbol = "[❯](bold red)"
+vicmd_symbol = "[❮](bold yellow)"
+
+[directory]
+style = "bold cyan"
+truncation_length = 3
+
+[git_branch]
+style = "bold magenta"
+symbol = " "
+format = " [$symbol$branch]($style)"
+
+[git_status]
+style = "bold yellow"
+format = " ($all_status$ahead_behind)"
+
+[python]
+symbol = "🐍 "
+style = "bold yellow"
+
+[nodejs]
+symbol = "⏵ "
+style = "bold green"
+
+[rust]
+symbol = "🦀 "
+style = "bold orange"
+
+[golang]
+symbol = "🐹 "
+style = "bold cyan"
+
+[docker_context]
+format = " on $symbol$context "
+
+[cmd_duration]
+min_time = 2000
+format = " took [$duration]($style)"
+
+[status]
+style = "bold red"
+format = " [$status]($style) "

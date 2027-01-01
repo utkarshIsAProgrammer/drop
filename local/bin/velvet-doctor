@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# velvet-doctor — quick audit of what eats CPU / RAM and leftovers
+set -euo pipefail
+
+echo "== Top memory (RSS) =="
+ps -eo rss,pcpu,comm --sort=-rss | awk 'NR==1{printf "  %8s %5s  %s\n","RSS","CPU","COMMAND"} NR>1 && NR<=13{printf "  %6dMB %5s  %s\n",$1/1024,$2,$3}'
+
+echo
+echo "== Duplicate GUI shells =="
+pgrep -a quickshell | grep -v "bash -c" || echo "  none"
+
+echo
+echo "== Stale junk entries =="
+ls ~/.local/share/applications/*.desktop 2>/dev/null | wc -l | sed 's/^/  hidden overrides: /'
+[ -f ~/.cache/velvet-icons.json ] && echo "  icon cache: $(du -h ~/.cache/velvet-icons.json | cut -f1)" || echo "  icon cache: missing (will be rebuilt)"
+du -sh ~/.cache 2>/dev/null | sed 's/^/  cache: /'
+
+echo
+echo "== Biggest home dirs =="
+du -sh ~/.local/share ~/.cache ~/.npm ~/.rustup ~/.cargo ~/go 2>/dev/null | sort -rh | sed 's/^/  /'
+
+echo
+echo "== Hyprland animation leaves =="
+grep -o 'leaf = "[A-Za-z]*", *enabled = [a-z]*' ~/.config/hypr/hyprland.lua | sed 's/^/  /' | head -20
+
+echo
+echo "== Tips =="
+echo "  • velvet-debloat --apply      remove unused packages (needs sudo)"
+echo "  • velvet-wall next            recolour the whole desktop"
+echo "  • qs ipc call velvet tab settings"

@@ -1,0 +1,157 @@
+#!/usr/bin/env python3
+"""velvet-sddm-avatar — mirror the Control Center profile picture and/or
+solid avatar colour into the Zephyr SDDM theme.
+
+Usage:
+  velvet-sddm-avatar <image-path|""> [color-hex]
+  velvet-sddm-avatar --clear
+
+Writes a circular-masked PNG / animated GIF into the theme's profile/ folder
+and updates profileImage= / avatarColor= in theme.conf.
+"""
+import os
+import shutil
+import sys
+from pathlib import Path
+
+from PIL import Image, ImageColor, ImageDraw
+
+THEME = Path.home() / ".local" / "share" / "sddm" / "themes" / "zephyr"
+PROFILE_DIR = THEME / "profile"
+CONF = THEME / "theme.conf"
+LOCK_AVATAR = Path.home() / ".local" / "state" / "velvet-avatar.png"
+
+
+def cover_circle(img, size=256):
+    img = img.convert("RGBA")
+    w, h = img.size
+    s = min(w, h)
+    left = (w - s) // 2
+    top = (h - s) // 2
+    img = img.crop((left, top, left + s, top + s)).resize((size, size), Image.LANCZOS)
+    mask = Image.new("L", (size, size), 0)
+    ImageDraw.Draw(mask).ellipse((0, 0, size - 1, size - 1), fill=255)
+    out = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    out.paste(img, (0, 0), mask)
+    return out
+
+
+def write_lock_avatar(img=None, color=""):
+    """Lockscreen (hyprlock) copy: static circular PNG, or a solid colour disc."""
+    size = 256
+    try:
+        LOCK_AVATAR.parent.mkdir(parents=True, exist_ok=True)
+        if img is not None:
+            cover_circle(img, size).save(LOCK_AVATAR)
+        elif color:
+            try:
+                rgb = ImageColor.getrgb(color)
+            except Exception:
+                rgb = None
+            out = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+            if rgb:
+                ImageDraw.Draw(out).ellipse((0, 0, size - 1, size - 1), fill=tuple(rgb) + (255,))
+            out.save(LOCK_AVATAR)
+        else:
+            Image.new("RGBA", (size, size), (0, 0, 0, 0)).save(LOCK_AVATAR)
+        os.chmod(LOCK_AVATAR, 0o644)
+    except Exception as e:
+        sys.stderr.write(f"velvet-sddm-avatar: lock avatar: {e}\n")
+
+
+def write_conf(rel, color):
+    if not CONF.exists():
+        return
+    lines = CONF.read_text().splitlines()
+    out = []
+    for key in ("profileImage", "avatarColor"):
+        pass
+    def setkey(lines, key, val):
+        res = []
+        found = False
+        for line in lines:
+            if line.strip().startswith(key + "="):
+                if val is None or val == "":
+                    continue
+                res.append(key + "=" + val)
+                found = True
+            else:
+                res.append(line)
+        if val and not found:
+            if "[General]" in res:
+                res.insert(res.index("[General]") + 1, key + "=" + val)
+            else:
+                res = ["[General]", key + "=" + val] + res
+        return res
+    out = setkey(lines, "profileImage", rel)
+    out = setkey(out, "avatarColor", color)
+    CONF.write_text("\n".join(out) + "\n")
+    os.chmod(CONF, 0o644)
+
+
+def main():
+    args = [a for a in sys.argv[1:]]
+    if args and args[0] == "--clear":
+        src, color = "", ""
+    else:
+        src = args[0] if len(args) > 0 else ""
+        color = args[1].strip() if len(args) > 1 else ""
+    if color == "--clear" or color == "":
+        color = ""
+
+    PROFILE_DIR.mkdir(parents=True, exist_ok=True)
+    for old in PROFILE_DIR.glob("profile.*"):
+        old.unlink()
+
+    if not src or src == "--clear" or not os.path.isfile(src):
+        write_lock_avatar(None, color)
+        write_conf(None, color)
+        return 0
+
+    ext = os.path.splitext(src)[1].lower()
+    try:
+        if ext == ".svg":
+            dest = PROFILE_DIR / "profile.svg"
+            shutil.copyfile(src, dest)
+            rel = "profile/profile.svg"
+            write_lock_avatar(None, color)
+        else:
+            im = Image.open(src)
+            n = getattr(im, "n_frames", 1)
+            if n > 1:
+                dest = PROFILE_DIR / "profile.gif"
+                frames = []
+                for i in range(min(n, 120)):
+                    im.seek(i)
+                    frame = cover_circle(im.copy())
+                    r, g, b, a = frame.split()
+                    a = a.point(lambda v: 255 if v > 127 else 0)
+                    frames.append(Image.merge("RGBA", (r, g, b, a)))
+                frames[0].save(
+                    dest, save_all=True, append_images=frames[1:],
+                    duration=im.info.get("duration", 80), loop=0, disposal=2,
+                )
+                frames[0].save(LOCK_AVATAR)  # hyprlock shows the first frame
+                try:
+                    os.chmod(LOCK_AVATAR, 0o644)
+                except Exception:
+                    pass
+                rel = "profile/profile.gif"
+            else:
+                dest = PROFILE_DIR / "profile.png"
+                cover_circle(im).save(dest)
+                write_lock_avatar(im, color)
+                rel = "profile/profile.png"
+        os.chmod(dest, 0o644)
+        os.chmod(PROFILE_DIR, 0o755)
+        write_conf(rel, color)
+        return 0
+    except Exception as e:
+        sys.stderr.write(f"velvet-sddm-avatar: {e}\n")
+        write_lock_avatar(None, color)
+        write_conf(None, color)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

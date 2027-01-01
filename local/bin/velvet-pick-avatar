@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+"""velvet-pick-avatar — pick a profile picture (GTK dialog) and store a stable copy."""
+import os, shutil, sys
+
+try:
+    import gi
+    gi.require_version("Gtk", "3.0")
+    from gi.repository import Gtk
+except Exception:
+    sys.exit(1)
+
+dlg = Gtk.FileChooserDialog(title="Choose profile picture", action=Gtk.FileChooserAction.OPEN)
+dlg.add_buttons("Cancel", Gtk.ResponseType.CANCEL, "Use", Gtk.ResponseType.OK)
+dlg.set_default_size(760, 520)
+flt = Gtk.FileFilter()
+flt.set_name("Images")
+for p in ("*.png", "*.jpg", "*.jpeg", "*.webp", "*.gif"):
+    flt.add_pattern(p)
+dlg.add_filter(flt)
+dlg.set_keep_above(True)
+
+resp = dlg.run()
+path = dlg.get_filename() if resp == Gtk.ResponseType.OK else None
+dlg.destroy()
+if not path or not os.path.isfile(path):
+    sys.exit(0)
+
+dest_dir = os.path.expanduser("~/.local/share/velvet")
+os.makedirs(dest_dir, exist_ok=True)
+ext = os.path.splitext(path)[1].lower()
+
+if ext == ".gif":
+    dest = os.path.join(dest_dir, "avatar.gif")
+    try:
+        shutil.copyfile(path, dest)
+    except Exception:
+        dest = path
+else:
+    # Convert everything (webp included) to PNG — this Qt install has no webp image plugin
+    dest = os.path.join(dest_dir, "avatar.png")
+    try:
+        from PIL import Image
+        im = Image.open(path)
+        if im.mode not in ("RGB", "RGBA"):
+            im = im.convert("RGBA")
+        im.thumbnail((512, 512))
+        im.save(dest)
+    except Exception:
+        try:
+            shutil.copyfile(path, dest)
+        except Exception:
+            dest = path
+
+print(dest)

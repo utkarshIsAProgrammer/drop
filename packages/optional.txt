@@ -1,0 +1,16 @@
+# Optional extras (not installed automatically)
+vivaldi
+vivaldi-ffmpeg-codecs
+onlyoffice-bin
+yaak-bin
+obs-studio
+neovim
+ttf-geist
+ttf-outfit
+ttf-plus-jakarta-sans
+ttf-sora
+ttf-space-mono
+ttf-fraunces
+ttf-spectral
+ttf-courier-prime
+ttf-vt323
