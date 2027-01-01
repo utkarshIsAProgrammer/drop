@@ -420,10 +420,14 @@ ColumnLayout {
 
                         // Control slot
                         Item {
-                            Layout.preferredWidth: (modelData.type === "mode" || modelData.type === "avatar" || modelData.type === "preset") ? Theme.px(148) : Theme.px(96)
+                            Layout.preferredWidth: modelData.type === "mode"
+                                ? Theme.px(194)
+                                : (modelData.type === "preset"
+                                    ? preTrack.width
+                                    : (modelData.type === "avatar" ? Theme.px(148) : Theme.px(108)))
                             Layout.minimumWidth: Layout.preferredWidth
                             Layout.maximumWidth: Layout.preferredWidth
-                            Layout.preferredHeight: Theme.px(24)
+                            Layout.preferredHeight: Theme.px(26)
                             Layout.alignment: Qt.AlignVCenter
 
                             // Toggle
@@ -432,13 +436,13 @@ ColumnLayout {
                                 visible: modelData.type === "toggle"
                                 anchors.right: parent.right
                                 anchors.verticalCenter: parent.verticalCenter
-                                width: Theme.px(40); height: Theme.px(22); radius: height / 2
-                                color: modelData.on ? Theme.primary : Theme.hoverBg
+                                width: Theme.px(42); height: Theme.px(24); radius: height / 2
+                                color: modelData.on ? Theme.primary : (Theme.isLight ? Qt.rgba(0, 0, 0, 0.12) : Qt.rgba(0, 0, 0, 0.34))
                                 scale: swMa.pressed ? 0.94 : 1.0
                                 Behavior on color { ColorAnimation { duration: Hub.animFast; easing.type: Easing.OutCubic } }
                                 Behavior on scale { NumberAnimation { duration: Hub.animFast; easing.type: Easing.OutCubic } }
                                 Rectangle {
-                                    width: Theme.px(16); height: Theme.px(16); radius: height / 2
+                                    width: Theme.px(18); height: Theme.px(18); radius: height / 2
                                     anchors.verticalCenter: parent.verticalCenter
                                     x: modelData.on ? parent.width - width - Theme.px(3) : Theme.px(3)
                                     color: modelData.on ? Theme.primaryText : Theme.fgMuted
@@ -448,26 +452,48 @@ ColumnLayout {
                                 MouseArea { id: swMa; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: if (modelData.toggle) modelData.toggle(); }
                             }
 
-                            // Choice pill
+                            // Choice pill (smoked glass value chip matching segmented controls)
                             Rectangle {
                                 visible: modelData.type === "choice"
                                 anchors.right: parent.right
                                 anchors.verticalCenter: parent.verticalCenter
-                                width: Theme.px(96)
-                                height: Theme.px(22)
+                                width: Math.max(Theme.px(78), chRow.implicitWidth + Theme.px(20))
+                                height: Theme.px(26)
                                 radius: height / 2
-                                color: Theme.primary
-                                Text {
-                                    id: chLbl
+                                color: chMa.containsMouse
+                                    ? (Theme.isLight ? Qt.rgba(0, 0, 0, 0.14) : Qt.rgba(0, 0, 0, 0.44))
+                                    : (Theme.isLight ? Qt.rgba(0, 0, 0, 0.08) : Qt.rgba(0, 0, 0, 0.30))
+                                Behavior on color { ColorAnimation { duration: Hub.animFast } }
+                                Row {
+                                    id: chRow
                                     anchors.centerIn: parent
-                                    width: parent.width - Theme.px(12)
-                                    horizontalAlignment: Text.AlignHCenter
-                                    elide: Text.ElideRight
-                                    text: modelData.val || ""
-                                    color: Theme.primaryText
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.sz(8)
-                                    font.weight: Font.Bold
+                                    spacing: Theme.px(5)
+                                    Text {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: modelData.val || ""
+                                        color: Theme.primary
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: Theme.sz(9)
+                                        font.weight: Font.DemiBold
+                                    }
+                                    Text {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: "▾"
+                                        color: Theme.fgMuted
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: Theme.sz(8)
+                                    }
+                                }
+                                MouseArea {
+                                    id: chMa
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        root.sel = row.index;
+                                        if (modelData.toggle) modelData.toggle();
+                                        else if (modelData.step) modelData.step(1);
+                                    }
                                 }
                             }
 
@@ -478,16 +504,18 @@ ColumnLayout {
                                 anchors.verticalCenter: parent.verticalCenter
                                 spacing: Theme.px(4)
                                 Rectangle {
-                                    width: Theme.px(22); height: Theme.px(22); radius: height / 2
-                                    color: mM.containsMouse ? Theme.activeBg : Theme.hoverBg
+                                    width: Theme.px(26); height: Theme.px(26); radius: height / 2
+                                    color: mM.containsMouse
+                                        ? (Theme.isLight ? Qt.rgba(0, 0, 0, 0.15) : Qt.rgba(0, 0, 0, 0.46))
+                                        : (Theme.isLight ? Qt.rgba(0, 0, 0, 0.08) : Qt.rgba(0, 0, 0, 0.30))
                                     scale: mM.pressed ? 0.88 : 1.0
                                     Behavior on color { ColorAnimation { duration: Hub.animFast } }
                                     Behavior on scale { NumberAnimation { duration: Hub.animFast; easing.type: Hub.animEase } }
                                     Text { anchors.centerIn: parent; text: "−"; color: Theme.fg; font.family: Theme.fontFamily; font.pixelSize: Theme.sz(10) }
-                                    MouseArea { id: mM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: modelData.step(-1) }
+                                    MouseArea { id: mM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { root.sel = row.index; modelData.step(-1); } }
                                 }
                                 Text {
-                                    width: Theme.px(40)
+                                    width: Theme.px(44)
                                     horizontalAlignment: Text.AlignHCenter
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: modelData.val || ""
@@ -497,13 +525,15 @@ ColumnLayout {
                                     font.weight: Font.DemiBold
                                 }
                                 Rectangle {
-                                    width: Theme.px(22); height: Theme.px(22); radius: height / 2
-                                    color: pM.containsMouse ? Theme.activeBg : Theme.hoverBg
+                                    width: Theme.px(26); height: Theme.px(26); radius: height / 2
+                                    color: pM.containsMouse
+                                        ? (Theme.isLight ? Qt.rgba(0, 0, 0, 0.15) : Qt.rgba(0, 0, 0, 0.46))
+                                        : (Theme.isLight ? Qt.rgba(0, 0, 0, 0.08) : Qt.rgba(0, 0, 0, 0.30))
                                     scale: pM.pressed ? 0.88 : 1.0
                                     Behavior on color { ColorAnimation { duration: Hub.animFast } }
                                     Behavior on scale { NumberAnimation { duration: Hub.animFast; easing.type: Hub.animEase } }
                                     Text { anchors.centerIn: parent; text: "+"; color: Theme.fg; font.family: Theme.fontFamily; font.pixelSize: Theme.sz(10) }
-                                    MouseArea { id: pM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: modelData.step(1) }
+                                    MouseArea { id: pM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { root.sel = row.index; modelData.step(1); } }
                                 }
                             }
 
@@ -514,7 +544,7 @@ ColumnLayout {
                                 anchors.verticalCenter: parent.verticalCenter
                                 spacing: Theme.px(6)
                                 Rectangle {
-                                    width: Theme.px(71); height: Theme.px(24); radius: height / 2
+                                    width: Theme.px(71); height: Theme.px(26); radius: height / 2
                                     color: upMa.containsMouse ? Qt.lighter(Theme.primary, 1.08) : Theme.primary
                                     Behavior on color { ColorAnimation { duration: Hub.animFast } }
                                     Text {
@@ -522,14 +552,16 @@ ColumnLayout {
                                         text: "Upload"
                                         color: Theme.primaryText
                                         font.family: Theme.fontFamily
-                                        font.pixelSize: Theme.sz(8)
-                                        font.weight: Font.Bold
+                                        font.pixelSize: Theme.sz(9)
+                                        font.weight: Font.DemiBold
                                     }
                                     MouseArea { id: upMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Hub.pickProfilePic() }
                                 }
                                 Rectangle {
-                                    width: Theme.px(71); height: Theme.px(24); radius: height / 2
-                                    color: colMa.containsMouse ? Theme.hoverBg : Theme.activeBg
+                                    width: Theme.px(71); height: Theme.px(26); radius: height / 2
+                                    color: colMa.containsMouse
+                                        ? (Theme.isLight ? Qt.rgba(0, 0, 0, 0.14) : Qt.rgba(0, 0, 0, 0.44))
+                                        : (Theme.isLight ? Qt.rgba(0, 0, 0, 0.08) : Qt.rgba(0, 0, 0, 0.30))
                                     Behavior on color { ColorAnimation { duration: Hub.animFast } }
                                     Row {
                                         anchors.centerIn: parent
@@ -543,7 +575,7 @@ ColumnLayout {
                                             text: "Color"
                                             color: Theme.fg
                                             font.family: Theme.fontFamily
-                                            font.pixelSize: Theme.sz(8)
+                                            font.pixelSize: Theme.sz(9)
                                             font.weight: Font.DemiBold
                                             anchors.verticalCenter: parent.verticalCenter
                                         }
@@ -558,7 +590,7 @@ ColumnLayout {
                                 anchors.right: parent.right
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: Theme.px(84)
-                                height: Theme.px(24)
+                                height: Theme.px(26)
                                 radius: height / 2
                                 color: actMa.containsMouse ? Qt.lighter(Theme.primary, 1.08) : Theme.primary
                                 opacity: modelData.label === "..." ? 0.7 : 1.0
@@ -568,38 +600,50 @@ ColumnLayout {
                                     text: modelData.label || "Run"
                                     color: Theme.primaryText
                                     font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.sz(8)
-                                    font.weight: Font.Bold
+                                    font.pixelSize: Theme.sz(9)
+                                    font.weight: Font.DemiBold
                                 }
                                 MouseArea { id: actMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: if (modelData.run) modelData.run() }
                             }
 
-                            // Preset picker
+                            // Preset picker (full readable labels with natural spacing)
                             Rectangle {
+                                id: preTrack
                                 visible: modelData.type === "preset"
                                 anchors.right: parent.right
                                 anchors.verticalCenter: parent.verticalCenter
-                                width: Theme.px(148); height: Theme.px(24)
+                                width: preRow.implicitWidth + Theme.px(6)
+                                height: Theme.px(26)
                                 radius: height / 2
-                                color: Theme.activeBg
+                                color: Theme.isLight ? Qt.rgba(0, 0, 0, 0.07) : Qt.rgba(0, 0, 0, 0.24)
                                 Row {
+                                    id: preRow
                                     anchors.centerIn: parent
                                     spacing: Theme.px(2)
                                     Repeater {
-                                        model: ["Minimal", "Balanced", "Media", "Everything"]
+                                        model: [
+                                            { label: "Min",      key: "minimal" },
+                                            { label: "Balanced", key: "balanced" },
+                                            { label: "Media",    key: "media" },
+                                            { label: "All",      key: "everything" }
+                                        ]
                                         delegate: Rectangle {
-                                            required property string modelData
-                                            width: Theme.px(35); height: Theme.px(20)
+                                            required property var modelData
+                                            width: preLbl.implicitWidth + Theme.px(14)
+                                            height: Theme.px(20)
                                             radius: height / 2
-                                            color: preMa.containsMouse ? Theme.primary : "transparent"
+                                            color: preMa.containsMouse
+                                                ? (Theme.isLight ? Qt.rgba(0, 0, 0, 0.14) : Qt.rgba(0, 0, 0, 0.46))
+                                                : "transparent"
                                             Behavior on color { ColorAnimation { duration: Hub.animFast } }
                                             Text {
+                                                id: preLbl
                                                 anchors.centerIn: parent
-                                                text: modelData.slice(0, 4)
-                                                color: preMa.containsMouse ? Theme.primaryText : Theme.fgDim
+                                                text: modelData.label
+                                                color: preMa.containsMouse ? Theme.primary : Theme.fgDim
                                                 font.family: Theme.fontFamily
-                                                font.pixelSize: Theme.sz(8)
-                                                font.weight: Font.Medium
+                                                font.pixelSize: Theme.sz(9)
+                                                font.weight: preMa.containsMouse ? Font.DemiBold : Font.Medium
                                             }
                                             MouseArea {
                                                 id: preMa
@@ -608,7 +652,7 @@ ColumnLayout {
                                                 cursorShape: Qt.PointingHandCursor
                                                 onClicked: {
                                                     root.sel = row.index;
-                                                    Hub.applyPillPreset(modelData.toLowerCase());
+                                                    Hub.applyPillPreset(modelData.key);
                                                 }
                                             }
                                         }
@@ -616,33 +660,55 @@ ColumnLayout {
                                 }
                             }
 
-                            // Segmented mode control (off / auto / hover / always)
+                            // Segmented mode control (Off / Auto / Hover / Always) with smooth sliding smoked-glass thumb
                             Rectangle {
+                                id: segTrack
                                 visible: modelData.type === "mode"
                                 anchors.right: parent.right
                                 anchors.verticalCenter: parent.verticalCenter
-                                width: Theme.px(148); height: Theme.px(24)
+                                width: Theme.px(194)
+                                height: Theme.px(26)
                                 radius: height / 2
-                                color: Theme.activeBg
+                                color: Theme.isLight ? Qt.rgba(0, 0, 0, 0.07) : Qt.rgba(0, 0, 0, 0.24)
+                                readonly property int activeIdx: Math.max(0, root.modeOrder.indexOf(Hub.pillMode(row.modelData.key)))
+                                readonly property real cellW: (width - Theme.px(6)) / root.modeOrder.length
+
+                                // Sliding active pill
+                                Rectangle {
+                                    x: Theme.px(3) + segTrack.activeIdx * segTrack.cellW
+                                    y: Theme.px(3)
+                                    width: segTrack.cellW
+                                    height: segTrack.height - Theme.px(6)
+                                    radius: height / 2
+                                    color: Theme.isLight ? Qt.rgba(0, 0, 0, 0.14) : Qt.rgba(0, 0, 0, 0.46)
+                                    Behavior on x { NumberAnimation { duration: Hub.animDur; easing.type: Hub.animCurveType; easing.bezierCurve: Hub.animCurve; easing.overshoot: Hub.animOver } }
+                                }
+
                                 Row {
-                                    anchors.centerIn: parent
-                                    spacing: Theme.px(2)
+                                    anchors.fill: parent
+                                    anchors.margins: Theme.px(3)
+                                    spacing: 0
                                     Repeater {
                                         model: root.modeOrder
-                                        delegate: Rectangle {
+                                        delegate: Item {
                                             required property string modelData
                                             readonly property bool on: Hub.pillMode(row.modelData.key) === modelData
-                                            width: Theme.px(35); height: Theme.px(20)
-                                            radius: height / 2
-                                            color: on ? Theme.primary : (segMa.containsMouse ? Theme.hoverBg : "transparent")
-                                            Behavior on color { ColorAnimation { duration: Hub.animFast } }
+                                            width: segTrack.cellW
+                                            height: segTrack.height - Theme.px(6)
+                                            Rectangle {
+                                                anchors.fill: parent
+                                                radius: height / 2
+                                                color: (!on && segMa.containsMouse) ? (Theme.isLight ? Qt.rgba(0, 0, 0, 0.06) : Qt.rgba(0, 0, 0, 0.20)) : "transparent"
+                                                Behavior on color { ColorAnimation { duration: Hub.animFast } }
+                                            }
                                             Text {
                                                 anchors.centerIn: parent
                                                 text: root.modeLbl(modelData)
-                                                color: on ? Theme.primaryText : Theme.fgDim
+                                                color: on ? Theme.primary : (segMa.containsMouse ? Theme.fg : Theme.fgMuted)
                                                 font.family: Theme.fontFamily
-                                                font.pixelSize: Theme.sz(8)
-                                                font.weight: on ? Font.Bold : Font.Medium
+                                                font.pixelSize: Theme.sz(9)
+                                                font.weight: on ? Font.DemiBold : Font.Medium
+                                                Behavior on color { ColorAnimation { duration: Hub.animFast } }
                                             }
                                             MouseArea {
                                                 id: segMa
